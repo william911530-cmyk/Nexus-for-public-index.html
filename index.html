@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus - AI 金融情報網 (Public Edition)</title>
+    <style>
+        /* 核心變數定義：深色極客風 */
+        :root {
+            --bg-main: #0B0E14; /* 極深藍黑 */
+            --bg-panel: #151A22;
+            --text-main: #E0E6ED;
+            --text-dim: #8B949E;
+            --accent-glow: #00F0FF; /* 霓虹青色 */
+            --accent-alert: #FF3366; /* 霓虹粉紅 */
+            --border-line: #2D3748;
+            --font-mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0; background-color: var(--bg-main);
+            color: var(--text-main); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            min-height: 100vh; display: flex; flex-direction: column;
+        }
+
+        /* 隱蔽式暗黑科技感卷軸 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0B0E14; }
+        ::-webkit-scrollbar-thumb { background: #21262d; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent-glow); box-shadow: 0 0 8px var(--accent-glow); }
+
+        /* 頂部導航列 */
+        header {
+            padding: 15px 40px; border-bottom: 1px solid var(--border-line);
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(11, 14, 20, 0.9); backdrop-filter: blur(5px);
+            position: sticky; top: 0; z-index: 100;
+        }
+
+        .logo {
+            font-family: var(--font-mono); font-size: 1.5rem; font-weight: 700;
+            color: var(--text-main); letter-spacing: 2px; display: flex; align-items: center; gap: 10px;
+        }
+
+        .logo-dot {
+            width: 8px; height: 8px; background-color: var(--accent-glow);
+            border-radius: 50%; box-shadow: 0 0 10px var(--accent-glow); animation: pulse 2s infinite;
+        }
+        
+        /* API 金鑰輸入區 */
+        .api-key-container { display: flex; align-items: center; gap: 10px; }
+        .api-key-input { 
+            background: #000; border: 1px solid var(--border-line); color: #fff; 
+            padding: 8px 12px; border-radius: 4px; font-family: var(--font-mono); 
+            font-size: 0.8rem; width: 250px; outline: none;
+        }
+        .api-key-input:focus { border-color: #00FF88; }
+
+        main { display: flex; flex: 1; padding: 20px 40px; gap: 30px; max-width: 1400px; margin: 0 auto; width: 100%; overflow: hidden;}
+
+        /* 左側：控制面板與監控清單 */
+        .side-panel { width: 320px; display: flex; flex-direction: column; gap: 20px; flex-shrink: 0;}
+        .panel-box { background: var(--bg-panel); border: 1px solid var(--border-line); border-radius: 8px; padding: 20px; }
+
+        .panel-title {
+            font-family: var(--font-mono); font-size: 0.85rem; color: var(--text-dim);
+            text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px;
+            padding-bottom: 10px; border-bottom: 1px solid var(--border-line);
+        }
+
+        /* 搜尋輸入框 */
+        .search-wrapper { position: relative; }
+        .search-input {
+            width: 100%; background: rgba(0, 0, 0, 0.5); border: 1px solid var(--border-line);
+            color: var(--accent-glow); font-family: var(--font-mono); padding: 12px 15px;
+            border-radius: 6px; font-size: 1rem; outline: none; transition: all 0.3s ease;
+        }
+        .search-input:focus { border-color: var(--accent-glow); box-shadow: 0 0 8px rgba(0, 240, 255, 0.2); }
+        .search-btn {
+            margin-top: 10px; width: 100%; background: transparent; color: var(--text-main);
+            border: 1px solid var(--border-line); padding: 12px; border-radius: 6px;
+            font-family: var(--font-mono); cursor: pointer; transition: all 0.2s;
+        }
+        .search-btn:hover { background: rgba(255,255,255,0.05); border-color: var(--text-dim); }
+
+        .watch-item {
+            display: flex; justify-content: space-between; padding: 8px 0;
+            font-family: var(--font-mono); font-size: 0.9rem; cursor: pointer; color: var(--text-dim); transition: color 0.2s;
+        }
+        .watch-item:hover { color: var(--text-main); }
+        .watch-up { color: #00FF88; }
+        .watch-down { color: var(--accent-alert); }
+
+        /* 右側：主顯示區 */
+        .main-display { flex: 1; display: flex; flex-direction: column; gap: 20px; height: 100%; }
+        
+        /* 隔離容器：主顯示框架 (預設無邊框) */
+        .terminal-window {
+            background: transparent; border: 1px solid var(--border-line); border-radius: 8px;
+            position: relative; flex: 1; padding: 25px; overflow-y: auto; transition: all 0.5s ease;
+        }
+
+        /* 聊天室專屬啟動狀態 (厚實邊框與立體反光) */
+        .terminal-window.chat-mode-active {
+            background: #0D1117 !important; 
+            border: 12px solid #2D333B !important; 
+            border-radius: 20px !important;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.9), 0 12px 40px rgba(0,0,0,0.7) !important;
+        }
+        .terminal-window.chat-mode-active::before {
+            content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0) 50%); pointer-events: none; z-index: 99;
+        }
+        .terminal-window.chat-mode-active::after {
+            content: " "; display: block; position: absolute; top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.2) 50%); background-size: 100% 4px;
+            pointer-events: none; z-index: 100; box-shadow: inset 0 0 60px rgba(51, 255, 0, 0.1);
+        }
+
+        #standby-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-dim); text-align: center; }
+        #scanning-screen { display: none; height: 100%; flex-direction: column; justify-content: center; font-family: var(--font-mono); color: var(--accent-glow); }
+
+        .scan-line { height: 2px; background: var(--accent-glow); width: 0%; margin-bottom: 20px; box-shadow: 0 0 10px var(--accent-glow); transition: width 0.5s; }
+        .log-text { font-size: 0.85rem; margin: 5px 0; opacity: 0.9; }
+
+        #result-screen { display: none; }
+        .stock-header { display: flex; align-items: flex-end; gap: 15px; margin-bottom: 30px; border-bottom: 1px solid var(--border-line); padding-bottom: 15px; }
+        .stock-symbol { font-size: 3rem; font-weight: 800; margin: 0; line-height: 1; }
+        .stock-price { font-size: 1.8rem; color: var(--accent-glow); font-family: var(--font-mono); }
+
+        /* 擴充的數據網格 */
+        .data-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 25px; }
+        .data-cell { background: rgba(0,0,0,0.3); border: 1px solid var(--border-line); padding: 12px; border-radius: 4px; }
+        .cell-label { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); margin-bottom: 6px; }
+        .cell-value { font-size: 1.1rem; font-weight: bold; font-family: var(--font-mono);}
+
+        .ai-analysis-box { background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border-line); border-radius: 8px; margin-top: 20px; overflow: hidden;}
+        .ai-header { padding: 12px 20px; background: rgba(255,255,255,0.02); display: flex; align-items: center; gap: 10px; color: var(--accent-glow); font-family: var(--font-mono); font-size: 0.9rem; border-bottom: 1px solid var(--border-line); }
+        
+        /* 股票分析報告風格 */
+        .ai-content {
+            line-height: 1.8; color: #FFFFFF !important; font-family: var(--font-mono); font-size: 1rem;
+            white-space: pre-line; padding: 20px; letter-spacing: 0.5px;
+        }
+
+        /* 讓關鍵字顯現粉色與棕色 */
+        .code-h3 { color: #FFFFFF !important; font-weight: bold; font-size: 1.15rem; display: block; margin-top: 15px; margin-bottom: 10px; border-left: 3px solid var(--accent-glow); padding-left: 10px; }
+        .code-bullet { color: #FFB6C1 !important; font-weight: bold; } /* 柔粉色：策略詞 */
+        .code-number { color: #D2B48C !important; font-weight: bold; } /* 棕色：數值 */
+
+        @keyframes pulse { 0% { transform: scale(0.95); opacity: 0.8; } 50% { transform: scale(1.1); opacity: 1; box-shadow: 0 0 15px var(--accent-glow); } 100% { transform: scale(0.95); opacity: 0.8; } }
+
+        /* ================= CRT 電視特效 ================= */
+        .power-btn-wrapper { margin-top: 15px; padding-top: 15px; border-top: 1px dashed var(--border-line); }
+
+        .crt-power-btn {
+            width: 100%; background: #2a0a18; color: var(--accent-alert); border: 1px solid var(--accent-alert);
+            padding: 10px; border-radius: 6px; font-family: var(--font-mono); font-weight: bold;
+            cursor: pointer; transition: all 0.3s; text-shadow: 0 0 5px var(--accent-alert); box-shadow: 0 0 10px rgba(255, 51, 102, 0.2) inset;
+        }
+        .crt-power-btn:hover { background: var(--accent-alert); color: #fff; box-shadow: 0 0 15px var(--accent-alert); }
+        .crt-power-btn.sys-on { background: #0a2a18; color: #00FF88; border-color: #00FF88; text-shadow: 0 0 5px #00FF88; }
+
+        /* CRT 螢幕容器 */
+        #crt-screen {
+            display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(circle at center, #111e25 0%, #030609 100%);
+            border-radius: 8px; overflow: hidden; z-index: 50; box-shadow: inset 0 0 50px rgba(0, 240, 255, 0.1);
+        }
+
+        .crt-turn-on { animation: crtOn 0.6s cubic-bezier(0.23, 1, 0.32, 1) forwards; }
+        .crt-turn-off { animation: crtOff 0.5s cubic-bezier(0.23, 1, 0.32, 1) forwards; }
+
+        @keyframes crtOn { 0% { transform: scale(1, 0.001); opacity: 0; filter: brightness(10); } 50% { transform: scale(1, 0.001); opacity: 1; } 100% { transform: scale(1, 1); filter: brightness(1); } }
+        @keyframes crtOff { 0% { transform: scale(1, 1); opacity: 1; filter: brightness(1); } 50% { transform: scale(1, 0.001); opacity: 1; filter: brightness(10); } 100% { transform: scale(0, 0.001); opacity: 0; } }
+
+        .neon-bulletin {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 80%; text-align: center; z-index: 53; font-family: var(--font-mono); font-size: 1.2rem; letter-spacing: 2px;
+            color: rgba(255, 255, 255, 0.2); line-height: 1.8;
+        }
+        .neon-char { display: inline-block; animation: neonBlink 4s infinite; }
+        @keyframes neonBlink { 0%, 80%, 100% { color: rgba(255,255,255,0.1); text-shadow: none; opacity: 0.5; } 10%, 30% { color: #fff; text-shadow: 0 0 10px var(--accent-glow), 0 0 20px var(--accent-glow), 0 0 40px var(--accent-glow); opacity: 1; } }
+
+        /* ================= 獨立對話視窗隔離排版 ================= */
+        .chat-btn { border-color: #33FF00; color: #33FF00; text-shadow: 0 0 5px #33FF00; }
+        .chat-btn:hover { background: rgba(51, 255, 0, 0.2); }
+
+        #chat-interface { display: none; height: 100%; flex-direction: column; position: relative; z-index: 10; }
+        #chat-history { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; padding-right: 5px; }
+        .chat-input-area { display: flex; align-items: center; flex-shrink: 0; margin-top: 15px; border-top: 1px dashed #33FF00; padding-top: 15px; }
+        .chat-ai-msg { color: #33FF00; font-family: 'Courier New', monospace; text-shadow: 0 0 4px #33FF00; line-height: 1.6; }
+        .chat-user-msg { color: #fff; font-family: 'Courier New', monospace; opacity: 0.9; margin-left: 25px; line-height: 1.6; }
+        .cursor-blink { display: inline-block; width: 8px; height: 15px; background: #33FF00; vertical-align: middle; margin-left: 5px; animation: blink 0.8s step-end infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <div class="logo-dot"></div>NEXUS_INTELLIGENCE
+        </div>
+        <div class="api-key-container">
+            <span style="font-size: 0.8rem; color: var(--text-dim);">GEMINI API KEY:</span>
+            <input type="password" id="user-api-key" class="api-key-input" placeholder="Paste your API key here..." onchange="saveApiKey()">
+        </div>
+    </header>
+
+    <main>
+        <aside class="side-panel">
+            <div class="panel-box">
+                <div class="panel-title">Target Designation</div>
+                <div class="search-wrapper">
+                    <input type="text" id="target-input" class="search-input" placeholder="Symbol (e.g. 2330.TW)" autocomplete="off">
+                    <button class="search-btn" onclick="initiateScan()">EXECUTE SCAN</button>
+                </div>
+
+                <div class="power-btn-wrapper" style="margin-top: 20px; border-top: 1px dashed var(--border-line); padding-top: 15px;">
+                    <button class="search-btn chat-btn" style="margin-top:0;" onclick="toggleChat()">[ INITIATE_COMMS ]</button>
+                </div>
+            </div>
+
+            <div class="panel-box">
+                <div class="panel-title">Active Monitor</div>
+                <div id="watchlist">
+                    <div class="watch-item" onclick="quickScan('2330.TW')"><span>TSMC (2330.TW)</span><span class="watch-up">SYS_LINK</span></div>
+                    <div class="watch-item" onclick="quickScan('AAPL')"><span>APPLE (AAPL)</span><span class="watch-up">SYS_LINK</span></div>
+                    <div class="watch-item" onclick="quickScan('NVDA')"><span>NVIDIA (NVDA)</span><span class="watch-down">SYS_LINK</span></div>
+                </div>
+            </div>
+        </aside>
+
+        <section class="main-display">
+            <div class="terminal-window">
+
+                <div id="crt-screen">
+                    <div class="neon-bulletin" id="neon-text-container"></div>
+                </div>
+
+                <div id="chat-interface">
+                    <div style="color: #33FF00; border-bottom: 1px dashed #33FF00; padding-bottom: 10px; margin-bottom: 15px; font-family: 'Courier New', monospace; flex-shrink: 0;">
+                        [ NEXUS_LINK_ESTABLISHED ]
+                    </div>
+                    <div id="chat-history">
+                        <div class="chat-ai-msg">> GREETINGS, TRAVELER. I AM NEXUS. AWAITING INPUT...</div>
+                    </div>
+                    <div class="chat-input-area">
+                        <span style="color: #33FF00; font-family: 'Courier New', monospace; margin-right: 10px; font-weight: bold;">USER_></span>
+                        <input type="text" id="chat-input" style="flex: 1; background: transparent; border: none; color: #fff; font-family: 'Courier New', monospace; font-size: 1rem; outline: none;" placeholder="傳送指令至 NEXUS..." autocomplete="off" onkeypress="if(event.key === 'Enter') sendChatMsg()">
+                    </div>
+                </div>
+
+                <div id="standby-screen">
+                    <div style="font-size: 3rem; margin-bottom: 10px; opacity: 0.3;">⎈</div>
+                    <h2 style="margin: 0; font-weight: normal;">Awaiting Target Designation</h2>
+                    <p style="font-family: var(--font-mono); font-size: 0.85rem;">Please ensure your API Key is set before executing.</p>
+                </div>
+
+                <div id="scanning-screen">
+                    <div class="scan-line" id="progress-bar"></div>
+                    <div id="log-container"></div>
+                </div>
+
+                <div id="result-screen">
+                    <div class="stock-header">
+                        <h1 class="stock-symbol" id="res-symbol">---</h1>
+                        <div class="stock-price" id="res-price">$0.00</div>
+                    </div>
+
+                    <div class="data-grid">
+                        <div class="data-cell"><div class="cell-label">P/E RATIO</div><div class="cell-value" id="res-pe">--</div></div>
+                        <div class="data-cell"><div class="cell-label">PEG RATIO</div><div class="cell-value" id="res-peg">--</div></div>
+                        <div class="data-cell"><div class="cell-label">ROIC (投入資本回報)</div><div class="cell-value" id="res-roic" style="color: var(--accent-glow);">--</div></div>
+                        <div class="data-cell"><div class="cell-label">EV / FCF</div><div class="cell-value" id="res-evfcf" style="color: var(--accent-glow);">--</div></div>
+                        <div class="data-cell"><div class="cell-label">DIVIDEND YIELD</div><div class="cell-value" id="res-div" style="color: #00FF88;">--</div></div>
+                        <div class="data-cell"><div class="cell-label">52W CHANGE</div><div class="cell-value" id="res-52w">--</div></div>
+                        <div class="data-cell"><div class="cell-label">BETA</div><div class="cell-value" id="res-beta">--</div></div>
+                        <div class="data-cell"><div class="cell-label">ROE</div><div class="cell-value" id="res-roe" style="color: #00FF88;">--</div></div>
+                        <div class="data-cell"><div class="cell-label">RSI (14)</div><div class="cell-value" id="res-rsi">--</div></div>
+                        <div class="data-cell"><div class="cell-label">KD (K/D)</div><div class="cell-value" id="res-kd">--</div></div>
+                        <div class="data-cell"><div class="cell-label">MACD (HIST)</div><div class="cell-value" id="res-macd">--</div></div>
+                        <div class="data-cell"><div class="cell-label">EARNINGS YOY</div><div class="cell-value" id="res-yoy" style="color: var(--accent-glow);">--</div></div>
+                        <div class="data-cell"><div class="cell-label">P/B RATIO</div><div class="cell-value" id="res-pb" style="color: var(--accent-glow);">--</div></div>
+                        <div class="data-cell"><div class="cell-label">NET MARGIN</div><div class="cell-value" id="res-margin" style="color: var(--accent-glow);">--</div></div>
+                        <div class="data-cell"><div class="cell-label">DEBT / EQ</div><div class="cell-value" id="res-debteq" style="color: #00FF88;">--</div></div>
+                    </div>
+
+                    <div class="ai-analysis-box">
+                        <div class="ai-header" id="ai-synthesis-title">
+                            <span style="font-size: 1.2rem;">⚡</span> NEXUS AI SYNTHESIS
+                        </div>
+                        <div class="ai-content" id="res-ai-text"></div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // 🌟 這裡填你的 Render 後端網址
+        const BACKEND_URL = "https://ai-angine-analysis-the-stock.onrender.com";
+
+        // ================= BYOK 金鑰系統 =================
+        // 頁面載入時，嘗試從瀏覽器拿出金鑰
+        window.onload = function() {
+            const savedKey = localStorage.getItem('gemini_api_key');
+            if (savedKey) {
+                document.getElementById('user-api-key').value = savedKey;
+            }
+        }
+
+        // 儲存金鑰到瀏覽器
+        function saveApiKey() {
+            const key = document.getElementById('user-api-key').value.trim();
+            localStorage.setItem('gemini_api_key', key);
+            console.log("API Key saved.");
+        }
+
+        // 取出金鑰 (並防呆檢查)
+        function getApiKey() {
+            const key = document.getElementById('user-api-key').value.trim();
+            if (!key) {
+                alert("SYSTEM HALTED: 請先在右上角輸入你的 Gemini API Key！");
+                return null;
+            }
+            return key;
+        }
+
+        // ================= 工具函數區 =================
+        // 【聊天室專用】帶有閃爍游標的純文字打字機
+        async function typeWriterChat(element, text, speed) {
+            element.innerHTML = '';
+            let txt = '';
+            for (let i = 0; i < text.length; i++) {
+                txt += text.charAt(i);
+                element.innerHTML = txt + '<span class="cursor-blink"></span>';
+                const historyBox = document.getElementById('chat-history');
+                historyBox.scrollTop = historyBox.scrollHeight;
+                await new Promise(r => setTimeout(r, speed));
+            }
+            element.innerHTML = text + '<span class="cursor-blink"></span>';
+        }
+
+        function quickScan(symbol) {
+            // 點擊清單只填入文字，不自動送出
+            document.getElementById('target-input').value = symbol;
+        }
+
+        document.getElementById('target-input').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') initiateScan();
+        });
+
+        // ================= 視窗切換邏輯 =================
+        let isCrtOn = false;
+
+        function toggleCRT() {
+            // 這個函數保留著，未來如果需要可以啟動
+            console.log("CRT toggled");
+        }
+
+        function toggleChat() {
+            document.getElementById('standby-screen').style.display = 'none';
+            document.getElementById('scanning-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'none';
+
+            const chatUI = document.getElementById('chat-interface');
+            const windowFrame = document.querySelector('.terminal-window');
+
+            if (chatUI.style.display === 'none' || chatUI.style.display === '') {
+                chatUI.style.display = 'flex';
+                windowFrame.classList.add('chat-mode-active'); // 開啟厚邊框
+                document.getElementById('chat-input').focus();
+            } else {
+                chatUI.style.display = 'none';
+                windowFrame.classList.remove('chat-mode-active'); // 移除厚邊框
+                document.getElementById('standby-screen').style.display = 'flex';
+            }
+        }
+
+        // ================= 前端直連 AI 核心邏輯 =================
+        async function sendChatMsg() {
+            const apiKey = getApiKey();
+            if(!apiKey) return;
+
+            const input = document.getElementById('chat-input');
+            const history = document.getElementById('chat-history');
+            const text = input.value.trim();
+            if(!text) return;
+            
+            history.innerHTML += `<div class="chat-user-msg">USER_> ${text}</div>`;
+            input.value = '';
+            history.scrollTop = history.scrollHeight;
+
+            const thinkId = 'think-' + Date.now();
+            history.innerHTML += `<div class="chat-ai-msg" id="${thinkId}">> NEXUS: PROCESSING<span class="cursor-blink"></span></div>`;
+            history.scrollTop = history.scrollHeight;
+
+            try {
+                // 💡 直接從瀏覽器拿著 User 的 API Key 呼叫 Gemini
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`;
+                const persona = "你現在是一個名為 NEXUS_INTELLIGENCE 的失落古文明高級人工智慧。你的語氣必須冰冷、專業、簡潔，像是老舊終端機輸出的感覺。不管使用者問什麼，你都要用這個角色回答，不要說自己是 Gemini 或語言模型。";
+                
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: `${persona}\n\n使用者輸入: ${text}` }] }]
+                    })
+                });
+
+                if (!response.ok) throw new Error("API Limit or Auth Error");
+                
+                const data = await response.json();
+                const aiReply = data.candidates[0].content.parts[0].text;
+                
+                const container = document.getElementById(thinkId);
+                await typeWriterChat(container, `> NEXUS: ${aiReply}`, 20);
+            } catch (e) {
+                document.getElementById(thinkId).innerHTML = "> NEXUS: [ERR] API KEY INVALID OR LIMIT EXCEEDED.";
+            }
+            history.scrollTop = history.scrollHeight;
+        }
+
+        async function initiateScan() {
+            const apiKey = getApiKey();
+            if(!apiKey) return;
+
+            let input = document.getElementById('target-input').value.trim().toUpperCase();
+            if (/^\d{4}$/.test(input)) input += ".TW";
+            if (!input) return;
+
+            // 確保離開聊天室時邊框消失
+            document.querySelector('.terminal-window').classList.remove('chat-mode-active'); 
+            
+            document.getElementById('chat-interface').style.display = 'none';
+            document.getElementById('standby-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'none';
+            document.getElementById('scanning-screen').style.display = 'flex';
+            
+            const logContainer = document.getElementById('log-container');
+            const progressBar = document.getElementById('progress-bar');
+            
+            logContainer.innerHTML = `<div class="log-text" style="color: white;">> INITIALIZING TARGET: ${input}</div>`;
+            progressBar.style.width = '30%';
+
+            try {
+                // 1. 去後端 (Render) 拿數學資料
+                logContainer.innerHTML += `<div class="log-text" style="color: yellow;">> EXTRACTING MARKET DATA FROM RENDER...</div>`;
+                const beResponse = await fetch(`${BACKEND_URL}/api/analyze`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ symbol: input })
+                });
+
+                if (!beResponse.ok) throw new Error("Server Error");
+                const beData = await beResponse.json();
+                const stock = beData.stock_data;
+                progressBar.style.width = '60%';
+
+                // 2. 拿著數學資料，從前端直接拿 API Key 去問 Gemini
+                logContainer.innerHTML += `<div class="log-text" style="color: #00F0FF;">> DATA DECRYPTED. QUERYING NEXUS CORE...</div>`;
+                
+                const prompt = `你是一位專業的量化投資分析師。請根據以下數據為股票 ${stock.symbol} 寫一份精簡分析：
+[基本面] 股價:${stock.price} | P/E:${stock.pe} | PEG:${stock.peg} | ROE:${stock.roe}
+[資本效率] ROIC:${stock.roic} | EV/FCF:${stock.ev_fcf} | 殖利率:${stock.div}
+[其他特徵] YOY:${stock.yoy} | P/B:${stock.pb} | 淨利率:${stock.net_margin} | 負債比:${stock.debt_eq}
+[技術面] RSI:${stock.rsi} | KD:${stock.kd} | MACD柱狀:${stock.macd_hist}
+請以繁體中文給出：1.估值點評 2.技術面趨勢 3.風險提示。`;
+
+                const aiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`;
+                const aiResponse = await fetch(aiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }]
+                    })
+                });
+
+                let aiAnalysisText = "";
+                if (aiResponse.ok) {
+                    const aiData = await aiResponse.json();
+                    aiAnalysisText = aiData.candidates[0].content.parts[0].text;
+                } else {
+                    aiAnalysisText = "⚠️ NEXUS 核心連線被拒，請檢查您的 API Key 是否有效。";
+                }
+
+                progressBar.style.width = '100%';
+                logContainer.innerHTML += `<div class="log-text" style="color: #00FF88;">> ANALYSIS COMPLETE. RENDERING...</div>`;
+
+                setTimeout(() => { renderDashboard(stock, aiAnalysisText); }, 500);
+
+            } catch (error) {
+                logContainer.innerHTML += `<div class="log-text" style="color: var(--accent-alert);">> [ERROR] CONNECTION FAILED.</div>`;
+            }
+        }
+
+        // 負責顯示最終結果
+        function renderDashboard(stock, aiText) {
+            document.getElementById('scanning-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'block';
+
+            // 填入基礎資料
+            document.getElementById('res-symbol').innerText = stock.symbol;
+            document.getElementById('res-price').innerText = `$${stock.price}`;
+            document.getElementById('res-pe').innerText = stock.pe;
+            document.getElementById('res-peg').innerText = stock.peg;
+            document.getElementById('res-roic').innerText = stock.roic;
+            document.getElementById('res-evfcf').innerText = stock.ev_fcf;
+            document.getElementById('res-div').innerText = stock.div;
+            document.getElementById('res-52w').innerText = stock.change_52w;
+            document.getElementById('res-beta').innerText = stock.beta;
+            document.getElementById('res-roe').innerText = stock.roe;
+            document.getElementById('res-rsi').innerText = stock.rsi;
+            document.getElementById('res-kd').innerText = stock.kd;
+            document.getElementById('res-macd').innerText = stock.macd_hist;
+            document.getElementById('res-yoy').innerText = stock.yoy;
+            document.getElementById('res-pb').innerText = (stock.pb && !isNaN(stock.pb)) ? stock.pb : "N/A";
+            document.getElementById('res-margin').innerText = stock.net_margin;
+            document.getElementById('res-debteq').innerText = stock.debt_eq;
+
+            // 處理 AI 文字上色 (防空框機制)
+            const aiDisplay = document.getElementById('res-ai-text');
+            if (aiText && aiText.trim() !== "") {
+                let formatted = aiText
+                    .replace(/(### .*)/g, '<span class="code-h3">$1</span>')
+                    .replace(/(\* .*?:)/g, '<span class="code-bullet">$1</span>')
+                    .replace(/([\d\.]+%?)/g, '<span class="code-number">$1</span>');
+                
+                // 直接寫入，防止標籤外露
+                aiDisplay.innerHTML = formatted; 
+            } else {
+                aiDisplay.innerHTML = "<span style='color: var(--accent-alert);'>[SYS_ERR] API 金鑰無效或被限制。</span>";
+            }
+        }
+    </script>
+</body>
+</html>
